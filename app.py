@@ -19,18 +19,13 @@ st.markdown(
 .hero h1 {margin: 0; font-size: 2.3rem; color: #fff;}
 .hero p {margin: .4rem 0 0; color: #e0e7ff; font-size: 1.05rem;}
 .stTabs [data-baseweb="tab-list"] {gap: 8px;}
-.stTabs [data-baseweb="tab"] {
-    background: #141B33; border-radius: 12px; padding: 10px 18px;
-}
-.stTabs [aria-selected="true"] {background: #1f2a52; border-bottom: 2px solid #2DD4BF;}
+.stTabs [data-baseweb="tab"] {border-radius: 12px; padding: 10px 18px;}
+.stTabs [data-baseweb="tab-highlight"] {background-color: #14b8a6;}
 .stButton > button {
     width: 100%; border: 0; border-radius: 12px; padding: .7rem 1rem; font-weight: 600;
     background: linear-gradient(90deg, #14b8a6, #6366f1); color: white;
 }
 .stButton > button:hover {filter: brightness(1.12); color: white;}
-.result {
-    background: #141B33; border: 1px solid #26325f; border-radius: 16px; padding: 1.2rem 1.4rem;
-}
 </style>
 <div class="hero">
   <h1>📄 Resume Assistant</h1>
@@ -48,6 +43,20 @@ def get_api_key(typed: str) -> str:
         return st.secrets["GROQ_API_KEY"]
     except Exception:
         return os.getenv("GROQ_API_KEY", "")
+
+
+FALLBACK_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.1-8b-instant"]
+SKIP = ("whisper", "tts", "guard", "embed", "compound", "orpheus", "playai")
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_models(key: str):
+    try:
+        ids = [m.id for m in Groq(api_key=key).models.list().data]
+        ids = sorted(i for i in ids if not any(x in i.lower() for x in SKIP))
+        return ids or FALLBACK_MODELS
+    except Exception:
+        return FALLBACK_MODELS
 
 
 def read_resume(file) -> str:
@@ -88,9 +97,8 @@ with st.sidebar:
     st.header("Settings")
     typed_key = st.text_input("Groq API key", type="password", placeholder="gsk_...")
     api_key = get_api_key(typed_key)
-    model = st.selectbox(
-        "Model", ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "mixtral-8x7b-32768"]
-    )
+    models = load_models(api_key) if api_key else FALLBACK_MODELS
+    model = st.selectbox("Model", models)
     st.caption("Get a free key at console.groq.com")
     st.divider()
     st.subheader("Your resume")
